@@ -35,6 +35,16 @@ void USBNCallbackFIFORX1(void *fct)
   RX1Callback = fct;
 }
 
+void USBNCallbackSetConfiguration(void *fct)
+{
+  epConfiguredCallback = fct;
+}
+
+void USBNCallbackSetInterface(void *fct)
+{
+  setInterfaceCallback = fct;
+}
+
 
 void USBNStart(void)
 {

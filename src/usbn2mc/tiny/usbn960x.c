@@ -41,6 +41,20 @@ FunctionInfo  USBNFunctionInfo;
 
 uint32_t g_ResetEvents;
 
+void (*epConfiguredCallback)(void);
+
+void (*setInterfaceCallback)(void);
+
+void *RX1Callback;
+
+unsigned char *DeviceDescriptor;
+
+unsigned char *ConfigurationDescriptor;
+
+struct string_entry*  StringList;
+
+char* FinalStringArray[FINALSTRINGARRAYSUPP];
+
 void _USBNInitEP0(void)
 {
   EP0rx.usbnCommand   = RXC0;
@@ -295,6 +309,9 @@ void _USBNReceiveFIFO0(void)
 							//if(EP0rx.Buf[2])
 							//   USBNWrite(EPC1,0);      // stall the endpoint
 							USBNWrite(TXC0,TX_TOGL+TX_EN);  //enable the TX (DATA1)
+							if (setInterfaceCallback) {
+								setInterfaceCallback();
+							}
 						break;
 						default:				// unsupported standard req
 							//#if DEBUG
@@ -603,6 +620,11 @@ void _USBNGetDescriptor(DeviceRequest *req)
 
 void _USBNSetConfiguration(DeviceRequest *req)
 {
+	if (epConfiguredCallback)
+	{
+		epConfiguredCallback();
+	}
+
 	USBNWrite(TXC1,FLUSH);
 	USBNWrite(EPC1,EP_EN+0x01); //tx endpoint 1 with address 1
 

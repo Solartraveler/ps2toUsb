@@ -12,7 +12,7 @@ jobs:
     - name: Install Dependencies
       run: |
         sudo apt update
-        sudo apt install -y gcc-avr avr-libc libwxgtk3.0-gtk3-dev libcurl4-gnutls-dev libusb-dev
+        sudo apt install -y gcc-avr avr-libc libwxgtk3.2-dev libcurl4-gnutls-dev libusb-dev libxml2-dev
     - name: make
       run: make -C src
     - name: make usbprog
@@ -24,7 +24,7 @@ jobs:
         ./configure
         make -j
     - name: Artifacts upload
-      uses: actions/upload-artifact@v2
+      uses: actions/upload-artifact@v4
       with:
         name: Binary-for-atmega32-and-usbprog
         path: |

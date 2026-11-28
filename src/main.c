@@ -2,7 +2,7 @@
 PS/2 keyboard to USB
 Copyright (C) 2020-2021 Malte Marwedel
 
-Version 1.0.0
+Version 1.1.0
 
 What works:
 -All but one key on my TATEL-K282 S26381-K257-L120 Siemens Nixdorf keyboard
@@ -10,7 +10,7 @@ What works:
 -Macro recorder and playback
 
 What does not:
--The BIOS does not detect the keyboard
+-LED status control on Windows and BIOS
 -The power on/off button on the keyboard does not send a scancode
 
 Electrical connection:
@@ -35,8 +35,12 @@ Tested systems (success):
 Linux Kernel 5.5
 Windows 10 2020H2
 
-
-
+Version 1.10:
+With Ubuntu Kernel 6.8.0-151 the macro recorder stopped working:
+https://lists.openwall.net/linux-kernel/2026/03/09/1392
+So the macro recorder now always sends 8 byte records.
+Also fixes the togl state sometimgs being wrong after OS configuration,
+loosing the first keypress.
 
 This program is free software; you can redistribute it and/or
 modify it under the terms of the GNU General Public License
@@ -485,6 +489,10 @@ void USBNDecodeClassRequest(DeviceRequest *req,EPInfo* ep)
 void interrupt_ep_send(void)
 {
 	//printf("interrupt_ep_send\r\n");
+	/*Actually toggling is not fully right, it should be only toggled after
+	  the host confirmed to have received the packet, but in practice,
+	  it works anyway.
+	*/
 	if(togl3==1) {
 		togl3=0;
 		USBNWrite(TXC1,TX_LAST+TX_TOGL+TX_EN);
@@ -492,6 +500,10 @@ void interrupt_ep_send(void)
 		togl3=1;
 		USBNWrite(TXC1,TX_LAST+TX_EN); //starting with TX_TOGL, would result in the loss of the first message
 	}
+}
+
+void EpResetTogl(void) {
+	togl3 = 0;
 }
 
 #define UNUSED(x) (void)(x)
@@ -773,7 +785,7 @@ void UpdateUsbKeystate(const uint32_t * keycodes, uint8_t modifiers) {
 		}
 	}
 	usbData[0] = modifiers; //bit positions already proper converted in ps2kbd
-	KeyboardToUsb(usbData, USBBYTES); //Linux accepts shorter answers too (dataBytes). Windows not.
+	KeyboardToUsb(usbData, USBBYTES); //Some Linux versions accepts shorter answers too (dataBytes). Windows not.
 #if 1
 	printf_P(PSTR("To usb: "));
 	for (int i = 0; i < dataBytes; i++) {
@@ -841,7 +853,17 @@ static bool macroExecute(uint32_t timestamp) {
 		if (timestamp >= g_Macro.time) {
 			uint8_t index = g_Macro.index;
 			printf_P(PSTR("Macro replay %u\r\n"), index);
-			KeyboardToUsb(g_Macro.record[index].usb, g_Macro.record[index].messageLen);
+			/*Some Linux kernels reject usb packets which are shorter than the descriptor
+			  giving the messages "Event data for report was too short (8 vs 3),
+			  so we need to copy the data to a larger array for always sending 8 bytes.
+			*/
+			uint8_t usbData[USBBYTES] = {0};
+			uint8_t messageLen = g_Macro.record[index].messageLen;
+			if (messageLen > USBBYTES) {
+				messageLen = USBBYTES;
+			}
+			memcpy(usbData, g_Macro.record[index].usb, messageLen);
+			KeyboardToUsb(usbData, USBBYTES);
 #if 1
 			printf_P(PSTR("To usb %02i: "), index);
 			for (int i = 0; i < g_Macro.record[index].messageLen; i++) {
@@ -854,9 +876,9 @@ static bool macroExecute(uint32_t timestamp) {
 				g_Macro.index = indexNext;
 				g_Macro.time += g_Macro.record[indexNext].delayMs;
 			} else {
-				uint8_t stopbuffer[2] = {0};
+				uint8_t stopbuffer[USBBYTES] = {0};
 				if ((g_Macro.record[index].messageLen != 2) || g_Macro.record[index].usb[0] != 0) {
-					KeyboardToUsb(stopbuffer, 2);
+					KeyboardToUsb(stopbuffer, USBBYTES);
 				}
 				macroStop();
 				printf_P(PSTR("Macro complete\r\n"));
@@ -909,12 +931,14 @@ int main(void) {
 
 	printf_P(PSTR("PS/2 keyboard to USB\r\n"));
 
-	printf_P(PSTR("(c) 2020-2021 by Malte Marwedel\r\n"));
-	printf_P(PSTR("Version 1.0.0\r\n"));
+	printf_P(PSTR("(c) 2020-2021, 2026 by Malte Marwedel\r\n"));
+	printf_P(PSTR("Version 1.1.0\r\n"));
 
 	_delay_ms(10);
 
 	cli();
+
+
 
 	// setup usbstack with your descriptors
 	USBNInit(usbKeyboard,usbKeyboardConf); //does not initialize anything, just store variable references
@@ -924,6 +948,8 @@ int main(void) {
 	USBNSetString(g_productString, USBSTRINGLEN, "PS/2 keyboard to USB", STRING_PRODUCT_INDEX);
 
 	USBNCallbackFIFORX1(&rx1FifoCallback);
+	USBNCallbackSetConfiguration(&EpResetTogl);
+	USBNCallbackSetInterface(&EpResetTogl);
 
 	sei();
 
@@ -971,7 +997,7 @@ int main(void) {
 		if (overflow)
 		{
 			//emergency abort, to avoid mixig keycodes or ending up with non released keys
-			memset(keycodePressed, 0, MAXKEYS);
+			memset(keycodePressed, 0, sizeof(keycodePressed));
 			eventNew = 0;
 			keycodeNew = 0;
 			modifierNew = 0;
@@ -1037,7 +1063,7 @@ int main(void) {
 			   So this is limited to one minute safety timeout for decisions...
 			*/
 			printf_P(PSTR("Clear all keys\r\n"));
-			memset(keycodePressed, 0, MAXKEYS);
+			memset(keycodePressed, 0, sizeof(keycodePressed));
 			modifierNew = 0;
 			newState = true;
 			fallbackTimeout = 0xFFFFFFFF;

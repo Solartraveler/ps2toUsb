@@ -29,6 +29,10 @@ void USBNInit(unsigned char *_DeviceDescriptor,unsigned char *_ConfigurationDesc
 
 void USBNCallbackFIFORX1(void *fct);
 
+void USBNCallbackSetConfiguration(void *fct);
+
+void USBNCallbackSetInterface(void *fct);
+
 /// start usb system after configuration
 void USBNStart(void);
 

@@ -24,18 +24,21 @@
 #include "../usbn960xreg.h"
 #include "../usb11spec.h"
 
-unsigned char *DeviceDescriptor;
-unsigned char *ConfigurationDescriptor;
-struct string_entry*  StringList;
+extern unsigned char *DeviceDescriptor;
+extern unsigned char *ConfigurationDescriptor;
+extern struct string_entry*  StringList;
 
 #define FINALSTRINGARRAYSUPP 16
 
-char* FinalStringArray[FINALSTRINGARRAYSUPP];
+extern char* FinalStringArray[FINALSTRINGARRAYSUPP];
 
 
 
-void *RX1Callback;
+extern void *RX1Callback;
 
+extern void (*epConfiguredCallback)(void);
+
+extern void (*setInterfaceCallback)(void);
 
 
 struct list_entry
@@ -89,7 +92,7 @@ struct epinfo {
   unsigned char*  Buf;
 };
 
-unsigned char EP0RXBuf[8];
+extern unsigned char EP0RXBuf[8];
 
 
 // system functions

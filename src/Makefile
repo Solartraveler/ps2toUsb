@@ -1,6 +1,6 @@
 # Hey Emacs, this is a -*- makefile -*-
 #
-# WinAVR makefile written by Eric B. Weddington, J�rg Wunsch, et al.
+# WinAVR makefile written by Eric B. Weddington, Jörg Wunsch, et al.
 # Released to the Public Domain
 # Please read the make user manual!
 #
@@ -350,6 +350,7 @@ extcoff: $(TARGET).elf
 	@echo
 	@echo $(MSG_FLASH) $@
 	$(OBJCOPY) -O $(FORMAT) -R .eeprom $< $@
+	#If Debian trixie fails here, install binutils-avr from sid, see https://bugs.debian.org/cgi-bin/bugreport.cgi?bug=1093895
 	avr-objcopy -I ihex -O binary main.hex main.bin
 
 
